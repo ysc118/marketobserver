@@ -1,11 +1,11 @@
 {
   "state": "complete",
   "mode": "hourly-api",
-  "dailyThrough": "2026-11-25",
+  "dailyThrough": "2026-11-26",
   "monthlyThrough": "2026-10",
-  "lastSuccess": "2026-11-28T07:40:19.471Z",
-  "lastAttempt": "2026-11-28T07:40:08.806Z",
+  "lastSuccess": "2026-11-28T16:50:10.534Z",
+  "lastAttempt": "2026-11-28T16:49:57.193Z",
   "importedAt": "2026-11-20T08:03:15.799Z",
   "message": null,
-  "changed": false
+  "changed": true
 }
