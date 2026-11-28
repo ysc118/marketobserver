@@ -3,9 +3,9 @@
   "mode": "hourly-api",
   "dailyThrough": "2026-11-26",
   "monthlyThrough": "2026-10",
-  "lastSuccess": "2026-11-28T16:50:10.534Z",
-  "lastAttempt": "2026-11-28T16:49:57.193Z",
+  "lastSuccess": "2026-11-28T22:45:48.964Z",
+  "lastAttempt": "2026-11-28T22:45:37.040Z",
   "importedAt": "2026-11-20T08:03:15.799Z",
   "message": null,
-  "changed": true
+  "changed": false
 }
