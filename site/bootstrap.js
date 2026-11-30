@@ -25,7 +25,6 @@
     if(!snapshot)throw Error('请先使用团队链接打开资料。');
     if(options.method&&options.method!=='GET')return new Response('',{status:405});
     const route=String(input);
-    if(route==='./market.json')return json(snapshot.market);
     if(route==='/api/xhs')return json(snapshot.xhs);
     if(route==='/api/team-library')return json(snapshot.library);
     if(route==='/api/team-library/lingxi-data')return json(snapshot.lingxi);
@@ -63,9 +62,7 @@
       (delayed?'距离上次检查已超过 2 小时，自动任务尚未按计划完成下一次检查。':'')+
       '计划每小时检查，实际执行可能延迟；刷新只读取已发布数据，不会立即调用 API。';
     element.dataset.state=delayed?'delayed':status.state;
-    let marketStatus=document.getElementById('market-cloud-status');
-    if(!marketStatus){marketStatus=document.createElement('p');marketStatus.id='market-cloud-status';element.insertAdjacentElement('afterend',marketStatus);}
-    marketStatus.textContent='市场动态最近核实：'+time(snapshot?.market?.marketCheckedAt)+'（香港时间）。目前尚未接入 GitHub 云端自动采集，月狐同步不会更新市场动态。';
+
   }
   async function start(){
     const candidate=readTeam();

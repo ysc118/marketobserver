@@ -1,5 +1,5 @@
 'use strict';
-const titles={moonfox:'App 指标',xhs:'小红书相关',reports:'历史周报',drafts:'我的待审周报',feed:'市场动态'};
+const titles={moonfox:'App 指标',xhs:'小红书相关',reports:'历史周报',drafts:'我的待审周报'};
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function source(url,label){
@@ -8,19 +8,17 @@ function source(url,label){
 }
 function tag(label,extra=''){return '<span class="tag '+extra+'">'+esc(label)+'</span>';}
 const empty=msg=>'<div class="blank">'+esc(msg)+'</div>';
-let data,registry,page,params,limit;
+let page,params,limit;
 function route(){
   const [key,query]=location.hash.slice(1).split('?');
   params=new URLSearchParams(query);limit=15;
-  const retired=['terms','directory','sources','mix','compare'].includes(key);
-  page=retired?'feed':['xhsindex','xhsnotes'].includes(key)?'xhs':Object.hasOwn(titles,key)?key:'moonfox';
+  const retired=['feed','terms','directory','sources','mix','compare'].includes(key);
+  page=retired?'moonfox':['xhsindex','xhsnotes'].includes(key)?'xhs':Object.hasOwn(titles,key)?key:'moonfox';
   if(retired){
-    const institution=params.get('institution')||params.get('bank');
     const team=params.get('team');
     params=new URLSearchParams();
-    if(registry.has(institution))params.set('institution',institution);
     if(team)params.set('team',team);
-    history.replaceState(null,'','#feed'+(params.size?'?'+params:''));
+    history.replaceState(null,'','#moonfox'+(params.size?'?'+params:''));
   }
   if(key==='xhsindex'||key==='xhsnotes')params.set('section',key==='xhsnotes'?'notes':'search');
   if(page==='xhs'&&!params.has('section')&&['week','noteBank','noteDay','noteSent','theme','notesRows','sort','q'].some(k=>params.has(k)))params.set('section','notes');
@@ -30,9 +28,6 @@ function route(){
   if(/^[\w-]{43}$/.test(params.get('team')||''))try{sessionStorage.setItem('moonfox.team',params.get('team'));}catch{}
   renderNavigation();
   $('title').textContent=['xhs','reports'].includes(page)?researchSections[xhsSection()][2]:titles[page];
-  const asOf=page==='feed'&&data.marketCheckedAt
-    ?new Date(Date.parse(data.marketCheckedAt)+8*3600000).toISOString().slice(0,10):data.asOf;
-  $('asof').textContent=asOf.replaceAll('-','.');
   renderControls();renderResults();
 }
 function target(tab,values={}){
@@ -69,10 +64,6 @@ function renderCoverage(){
     const last=Object.values(moonSnapshot?.dau||{}).at(-1);
     const apps=last?Object.keys(last):Object.keys(appNames);
     groups.push(['监测 App',apps.map(name=>appNames[name]||name)]);
-  }else if(page==='feed'){
-    for(const group of new Set(data.institutions.map(i=>i.segment))){
-      groups.push([group,data.institutions.filter(i=>i.segment===group).map(i=>i.name)]);
-    }
   }else{
     const section=xhsSection();
     if(section==='lingxi'){
@@ -97,7 +88,7 @@ function renderCoverage(){
 }
 function renderNavigation(){
   const group=page==='reports'?'xhs':page;
-  const tabs=[['moonfox','App 指标'],['xhs','小红书相关'],['feed','市场动态']];
+  const tabs=[['moonfox','App 指标'],['xhs','小红书相关']];
   $('nav').innerHTML=tabs.map(([key,label])=>{
     const selected=key===group;
     return '<a class="category-tab'+(selected?' is-selected':'')+'" href="'+teamTarget(key)+'"'+
@@ -110,7 +101,7 @@ function renderNavigation(){
     const [tab,values,label]=researchSections[key];
     return '<a href="'+teamTarget(tab,values)+'"'+(key===xhsSection()?' class="current" aria-current="page"':'')+'>'+label+'</a>';
   }).join('');
-  $('en').textContent=({xhs:'XIAOHONGSHU',reports:'WEEKLY ARCHIVE',drafts:'WEEKLY REVIEW',moonfox:'APP PERFORMANCE',feed:'MARKET UPDATES'})[page];
+  $('en').textContent=({xhs:'XIAOHONGSHU',reports:'WEEKLY ARCHIVE',drafts:'WEEKLY REVIEW',moonfox:'APP PERFORMANCE'})[page];
 }
 function update(key,value){
   params.delete('appPage');params.delete('indexPage');
@@ -121,9 +112,8 @@ function update(key,value){
   }
   if(value)params.set(key,value);else params.delete(key);
   history.replaceState(null,'','#'+page+(params.size?'?'+params:''));
-  limit=15;renderNavigation();if(page==='moonfox'||(page==='feed'&&key!=='q'))renderControls();renderResults();
+  limit=15;renderNavigation();if(page==='moonfox')renderControls();renderResults();
 }
-const nameOf=id=>registry.get(id)?.name||id;
 function select(key,label,options){
   const list=options.map(o=>Array.isArray(o)?o:[o,o]);
   return '<select aria-label="'+esc(label)+'" name="'+key+'"><option value="">'+esc(label)+'</option>'+list.map(([v,l])=>'<option value="'+esc(v)+'"'+(params.get(key)===v?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select>';
@@ -132,22 +122,7 @@ function renderControls(){
   $('controls').classList.toggle('app-filters',page==='moonfox');
   if(['xhs','reports','drafts'].includes(page)){$('controls').innerHTML='';return;}
   if(page==='moonfox'){loadMoonView();$('controls').innerHTML=moonControls();return;}
-  $('controls').innerHTML=marketFeedControls();
-}
-function matches(id,words){
-  const query=(params.get('q')||'').trim().toLowerCase();
-  return (!params.get('institution')||id===params.get('institution'))&&[nameOf(id),id,...words].join(' ').toLowerCase().includes(query);
-}
-function card({date,label,tags,title,summary,detail,url}){
-  return '<article class="row"><div class="stamp"><div class="date">'+esc(date||'—')+'</div><span class="muted">'+esc(label)+'</span></div><div>'+tags+'<h3>'+esc(title)+'</h3><p class="summary">'+esc(summary)+'</p><small>'+esc(detail)+'</small></div>'+source(url,'原文')+'</article>';
-}
-function renderList(rows,unit,makeCard){
-  $('count').textContent=rows.length+' '+unit;
-  if(!rows.length)return empty('当前筛选没有匹配资料。');
-  return '<div class="rows">'+rows.slice(0,limit).map(makeCard).join('')+'</div>'+(limit<rows.length?'<button id="more" class="more">查看更多</button>':'');
-}
-function feed(){
-  return marketFeed();
+  $('controls').innerHTML='';
 }
 function renderResults(){
   renderCoverage();
@@ -160,29 +135,14 @@ function renderResults(){
   }
   if(page==='reports'){renderLibrary();return;}
   if(page==='drafts'){renderReview();return;}
-  const render=page==='moonfox'?moonView:feed;
-  $('view').innerHTML=render();
+  $('view').innerHTML=moonView();
   if(page==='moonfox'&&moonSnapshot)mountMarketTrend($('view'),moonTrend());
 }
 async function start(){
   try{
-    const response=await stationFetch('./market.json',{cache:'no-store'});if(!response.ok)throw Error();
-    data=await response.json();registry=new Map(data.institutions.map(i=>[i.id,i]));
-    $('asof').textContent=data.asOf.replaceAll('-','.');
     $('controls').addEventListener('input',e=>{if(e.target.name&&!e.target.closest('form[data-date-range]'))update(e.target.name,e.target.value);});
-    $('controls').addEventListener('click',e=>{
-      const category=e.target.closest('[data-feed-category]');
-      if(category){params.delete('promotion');update('category',category.dataset.feedCategory);}
-      const promotion=e.target.closest('[data-feed-promotion]');
-      if(promotion){params.set('category','promotion');update('promotion',promotion.dataset.feedPromotion);}
-      if(e.target.closest('[data-feed-reset]')){
-        for(const key of ['q','institution','channel','category','promotion','business','status','from','to'])params.delete(key);
-        update('category','');
-      }
-    });
     $('view').addEventListener('change',e=>{if(page==='xhs'&&e.target.tagName==='SELECT')update(e.target.name,e.target.value);});
     $('view').addEventListener('change',e=>{if(page==='xhs'&&e.target.type==='search')update(e.target.name,e.target.value);});
-    $('view').addEventListener('click',e=>{if(e.target.id==='more'){limit+=15;renderResults();}});
     window.addEventListener('hashchange',route);route();
   }catch{$('view').textContent='资料暂时未能载入，请刷新重试。';}
 }
