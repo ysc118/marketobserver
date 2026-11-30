@@ -53,10 +53,19 @@
   }
   function showStatus(status){
     const element=document.getElementById('cloud-status');
-    const time=value=>value?new Date(value).toLocaleString('zh-HK',{timeZone:'Asia/Hong_Kong',hour12:false}):'尚未成功连接';
-    element.textContent='月狐日度截至 '+(status.dailyThrough||'—')+' · 最近 API 成功同步：'+time(status.lastSuccess)+'（香港时间）。'+
-      (status.state==='complete'?'云端计划每小时检查一次；数据以月狐实际发布进度为准。':status.message||'当前为迁移归档数据，自动更新待启用。');
-    element.dataset.state=status.state;
+    const time=value=>value?new Date(value).toLocaleString('zh-HK',{timeZone:'Asia/Hong_Kong',hour12:false}):'尚无记录';
+    const lastAttempt=Date.parse(status.lastAttempt||status.lastSuccess||'');
+    const delayed=status.state==='complete'&&Number.isFinite(lastAttempt)&&Date.now()-lastAttempt>2*60*60*1000;
+    const result=status.state==='complete'
+      ?(status.changed===false?'本次检查未返回新增数据。':'已保存本次 API 返回的数据。')
+      :(status.message||'当前为迁移归档数据，自动更新待启用。');
+    element.textContent='月狐完整日度覆盖至 '+(status.dailyThrough||'—')+'（全部 App 均有数据） · 最近 API 成功检查：'+time(status.lastSuccess)+'（香港时间）。'+result+
+      (delayed?'距离上次检查已超过 2 小时，自动任务尚未按计划完成下一次检查。':'')+
+      '计划每小时检查，实际执行可能延迟；刷新只读取已发布数据，不会立即调用 API。';
+    element.dataset.state=delayed?'delayed':status.state;
+    let marketStatus=document.getElementById('market-cloud-status');
+    if(!marketStatus){marketStatus=document.createElement('p');marketStatus.id='market-cloud-status';element.insertAdjacentElement('afterend',marketStatus);}
+    marketStatus.textContent='市场动态最近核实：'+time(snapshot?.market?.marketCheckedAt)+'（香港时间）。目前尚未接入 GitHub 云端自动采集，月狐同步不会更新市场动态。';
   }
   async function start(){
     const candidate=readTeam();
@@ -88,10 +97,12 @@
           const script=document.createElement('script');script.src=new URL(name,base);script.onload=resolve;script.onerror=reject;document.body.append(script);
         });
       }
+      document.getElementById('cloud-refresh').textContent='刷新已发布数据';
       document.getElementById('cloud-refresh').onclick=()=>location.reload();
       document.getElementById('cloud-lock').onclick=()=>{try{sessionStorage.removeItem('moonfox.team');}catch{}history.replaceState(null,'',base.pathname);location.reload();};
       setInterval(async()=>{
         try{
+          showStatus(status);
           const current=await (await asset('data/manifest.json')).json();
           if(current.generation!==manifest.generation){
             const button=document.getElementById('cloud-refresh');button.textContent='有新版本，刷新查看';button.classList.add('new-data');
