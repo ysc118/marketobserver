@@ -17,7 +17,8 @@ try{
   const serialized=JSON.stringify(fresh);
   const changed=serialized!==JSON.stringify(current);
   if(changed)await write('app.enc',seal(Buffer.from(serialized),team,'moonfox-team-v1/'));
-  Object.assign(status,{state:'complete',lastSuccess:new Date().toISOString(),dailyThrough,monthlyThrough:completeThrough(fresh,'mau'),changed,mode:'hourly-api',message:null});
+  const latestDates=Object.fromEntries(['daily_new','dau'].map(metric=>[metric,Object.keys(fresh[metric]).filter(day=>Object.values(fresh[metric][day]).some(Number.isFinite)).sort().at(-1)||null]));
+  Object.assign(status,{state:'complete',lastSuccess:new Date().toISOString(),dailyThrough,latestDates,monthlyThrough:completeThrough(fresh,'mau'),changed,mode:'hourly-api',message:null});
   await write('status.json',JSON.stringify(status,null,2)+'\n');
   console.log('MoonFox checked successfully; daily through '+dailyThrough+'; data changed: '+changed);
 }catch(error){

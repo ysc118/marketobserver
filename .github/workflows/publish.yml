@@ -3,8 +3,14 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      refresh_source:
+        description: Refresh requested by
+        type: choice
+        options: [manual, watchdog]
+        default: manual
   schedule:
-    - cron: '17 * * * *'
+    - cron: '17,47 * * * *'
 permissions:
   contents: write
   pages: write
@@ -21,12 +27,21 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Check refresh interval
+        id: due
+        env:
+          REFRESH_SOURCE: ${{ inputs.refresh_source }}
+        run: node scripts/refresh-due.mjs
       - name: Verify data handling
+        if: steps.due.outputs.run == 'true'
         run: npm test
       - name: Fetch MoonFox directly
+        if: steps.due.outputs.run == 'true'
         id: sync
         continue-on-error: true
         env:
@@ -35,6 +50,7 @@ jobs:
           MOONFOX_DEV_SECRET: ${{ secrets.MOONFOX_DEV_SECRET }}
         run: npm run sync
       - name: Preserve encrypted history and update status
+        if: steps.due.outputs.run == 'true'
         run: |
           git add site/data/app.enc site/data/status.json
           if ! git diff --cached --quiet; then
@@ -44,11 +60,14 @@ jobs:
             git push
           fi
       - name: Build complete website
+        if: steps.due.outputs.run == 'true'
         run: npm run build
       - uses: actions/upload-pages-artifact@v3
+        if: steps.due.outputs.run == 'true'
         with:
           path: dist
       - name: Deploy website
+        if: steps.due.outputs.run == 'true'
         id: deployment
         uses: actions/deploy-pages@v4
       - name: Report unsuccessful API check

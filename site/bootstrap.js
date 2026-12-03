@@ -1,7 +1,7 @@
 /* Team data stays encrypted on GitHub and is unlocked only in the reader's browser. */
 (() => {
   const originalFetch=window.fetch.bind(window),base=new URL('./',location.href);
-  let snapshot,team='',manifest,started=false;
+  let snapshot,team='',manifest,started=false,currentStatus,checking=false,needsReload=false;
   const encoder=new TextEncoder(),decoder=new TextDecoder();
   const valid=value=>/^[A-Za-z0-9_-]{43}$/.test(value||'');
   const readTeam=()=>{
@@ -53,16 +53,45 @@
   function showStatus(status){
     const element=document.getElementById('cloud-status');
     const time=value=>value?new Date(value).toLocaleString('zh-HK',{timeZone:'Asia/Hong_Kong',hour12:false}):'尚无记录';
-    const lastAttempt=Date.parse(status.lastAttempt||status.lastSuccess||'');
-    const delayed=status.state==='complete'&&Number.isFinite(lastAttempt)&&Date.now()-lastAttempt>2*60*60*1000;
+    const lastSuccess=Date.parse(status.lastSuccess||'');
+    const delayed=status.state==='complete'&&Number.isFinite(lastSuccess)&&Date.now()-lastSuccess>2*60*60*1000;
     const result=status.state==='complete'
       ?(status.changed===false?'本次检查未返回新增数据。':'已保存本次 API 返回的数据。')
       :(status.message||'当前为迁移归档数据，自动更新待启用。');
-    element.textContent='月狐完整日度覆盖至 '+(status.dailyThrough||'—')+'（全部 App 均有数据） · 最近 API 成功检查：'+time(status.lastSuccess)+'（香港时间）。'+result+
+    element.textContent='日新增最新日期：'+(status.latestDates?.daily_new||status.dailyThrough||'—')+' · DAU 最新日期：'+(status.latestDates?.dau||status.dailyThrough||'—')+'；全部 App 同日齐全至 '+(status.dailyThrough||'—')+'。最近 API 成功检查：'+time(status.lastSuccess)+'（香港时间）。'+result+
       (delayed?'距离上次检查已超过 2 小时，自动任务尚未按计划完成下一次检查。':'')+
-      '计划每小时检查，实际执行可能延迟；刷新只读取已发布数据，不会立即调用 API。';
+      '云端计划约每小时取数，可能延迟；网页每分钟读取已发布更新。需要立即取数，请用「手动检查月狐」在 GitHub 点击 Run workflow。';
     element.dataset.state=delayed?'delayed':status.state;
 
+  }
+  async function refreshPublished(manual=false){
+    if(checking)return;
+    checking=true;
+    const button=document.getElementById('cloud-refresh'),note=document.getElementById('cloud-refresh-note');
+    if(manual){button.disabled=true;note.textContent='正在检查已发布数据…';}
+    try{
+      const next=await (await asset('data/manifest.json')).json();
+      if(!next.hashes?.['app.enc']||!next.hashes?.['status.json'])throw Error('Missing manifest');
+      const status=await (await asset('data/status.json',next.hashes['status.json'])).json();
+      const changed=next.hashes['app.enc']!==manifest.hashes['app.enc'];
+      let fresh;
+      if(changed){
+        const bytes=new Uint8Array(await (await asset('data/app.enc',next.hashes['app.enc'])).arrayBuffer());
+        const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+        if(digest!==next.hashes['app.enc'])throw Error('Publication not ready');
+        fresh=JSON.parse(decoder.decode(await decrypt(bytes,'moonfox-team-v1/')));
+      }
+      needsReload=next.hashes['catalog.enc']!==manifest.hashes['catalog.enc'];
+      // Keep the loaded catalog hash until the user chooses to reload reports.
+      manifest={...next,hashes:{...next.hashes,'catalog.enc':manifest.hashes['catalog.enc']}};
+      currentStatus=status;
+      if(changed)document.dispatchEvent(new CustomEvent('moonfox-data-updated',{detail:fresh}));
+      showStatus(currentStatus);
+      button.textContent=needsReload?'小红书资料有更新，点击载入':'刷新已发布数据';
+      button.classList.toggle('new-data',needsReload);
+      note.textContent=needsReload?'App 数据已自动同步；点击按钮载入新发布的小红书资料。':changed?'已自动载入最新 App 数据，当前筛选保持不变。':manual?'已检查发布版本。此按钮读取云端资料，不会触发月狐取数。':'';
+    }catch{note.textContent='暂时无法检查更新，已保留当前资料，请稍后重试。';}
+    finally{checking=false;button.disabled=false;}
   }
   async function start(){
     const candidate=readTeam();
@@ -85,7 +114,7 @@
       const appBytes=new Uint8Array(appBuffer);
       JSON.parse(decoder.decode(await decrypt(appBytes,'moonfox-team-v1/')));
       try{sessionStorage.setItem('moonfox.team',team);}catch{}
-      showStatus(status);
+      currentStatus=status;showStatus(currentStatus);
       document.getElementById('station-gate').hidden=true;
       document.getElementById('station-shell').hidden=false;
       started=true;
@@ -95,17 +124,10 @@
         });
       }
       document.getElementById('cloud-refresh').textContent='刷新已发布数据';
-      document.getElementById('cloud-refresh').onclick=()=>location.reload();
+      document.getElementById('cloud-refresh').onclick=()=>needsReload?location.reload():refreshPublished(true);
       document.getElementById('cloud-lock').onclick=()=>{try{sessionStorage.removeItem('moonfox.team');}catch{}history.replaceState(null,'',base.pathname);location.reload();};
-      setInterval(async()=>{
-        try{
-          showStatus(status);
-          const current=await (await asset('data/manifest.json')).json();
-          if(current.generation!==manifest.generation){
-            const button=document.getElementById('cloud-refresh');button.textContent='有新版本，刷新查看';button.classList.add('new-data');
-          }
-        }catch{document.getElementById('cloud-status').textContent='更新状态暂时无法检查，当前资料仍可阅读。';}
-      },300000);
+      setInterval(()=>{if(document.visibilityState!=='hidden')return refreshPublished();},60000);
+      document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshPublished();});
     }catch{
       started=false;snapshot=null;
       gate('资料未能解锁或网络未连通。请确认使用完整团队链接，然后刷新重试。');

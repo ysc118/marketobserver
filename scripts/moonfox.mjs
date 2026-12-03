@@ -50,12 +50,22 @@ export function mergeSeries(current,parts){
 export function completeThrough(series,metric){
   return Object.keys(series[metric]).filter(day=>Object.keys(apps).every(name=>Number.isFinite(series[metric][day]?.[name]))).sort().at(-1)||null;
 }
-export async function fetchApp(name,pkg,start,end,{key,secret,fetcher=fetch}){
+export async function fetchApp(name,pkg,start,end,{key,secret,fetcher=fetch,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
   const url=new URL('https://open.iapp.jiguang.cn/v1/app/data/realtime');
   url.search=new URLSearchParams({pkg,start:start.replaceAll('-',''),end:end.replaceAll('-',''),indicators:'APP,USER_RISE,DAU,RISE_MONTH,MAU'});
-  const response=await fetcher(url,{redirect:'error',signal:AbortSignal.timeout(60000),headers:{Authorization:'Basic '+Buffer.from(key+':'+secret).toString('base64')}});
-  if(!response.ok)throw Error(name+' MoonFox HTTP '+response.status);
-  return [name,parseResult(await response.json(),pkg,start,end)];
+  for(let attempt=0;attempt<3;attempt++){
+    let response;
+    try{response=await fetcher(url,{redirect:'error',signal:AbortSignal.timeout(60000),headers:{Authorization:'Basic '+Buffer.from(key+':'+secret).toString('base64')}});}
+    catch{
+      if(attempt===2)throw Error('MoonFox request failed after retries');
+      await sleep(2000*(attempt+1));continue;
+    }
+    if(!response.ok){
+      if(attempt<2&&[429,500,502,503,504].includes(response.status)){await sleep(2000*(attempt+1));continue;}
+      throw Error(name+' MoonFox HTTP '+response.status);
+    }
+    return [name,parseResult(await response.json(),pkg,start,end)];
+  }
 }
 export async function collect(current,options){
   const through=completeThrough(current,'dau');

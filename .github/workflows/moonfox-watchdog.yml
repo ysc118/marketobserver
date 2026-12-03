@@ -1,0 +1,31 @@
+name: Check overdue MoonFox refresh
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/moonfox-watchdog.yml'
+      - 'scripts/refresh-watchdog.mjs'
+  workflow_dispatch:
+  schedule:
+    - cron: '7,37 * * * *'
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: moonfox-watchdog
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Dispatch only when overdue and no refresh is active
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/refresh-watchdog.mjs

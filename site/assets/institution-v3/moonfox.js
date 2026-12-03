@@ -3,6 +3,16 @@
 const moonWeekdays=['周日','周一','周二','周三','周四','周五','周六'];
 const moonRowsCache=new WeakMap();
 let moonSnapshot, moonReader, moonProblem='', moonPending;
+async function applyMoonSnapshot(snapshot){
+  const reader=teamId();
+  if(!reader)return;
+  // Finish an older initial read before accepting the newer published snapshot.
+  if(moonPending)await moonPending;
+  if(teamId()!==reader)return;
+  moonSnapshot=snapshot;moonReader=reader;moonProblem='';
+  if(page==='moonfox'){renderControls();renderResults();}
+}
+document.addEventListener('moonfox-data-updated',event=>applyMoonSnapshot(event.detail));
 function teamId(){
   const incoming=params.get('team');
   if(incoming!==null)return incoming;
