@@ -12,6 +12,7 @@ on:
   schedule:
     - cron: '17,47 * * * *'
 permissions:
+  actions: read
   contents: write
   pages: write
   id-token: write
@@ -65,11 +66,47 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         if: steps.due.outputs.run == 'true'
         with:
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: dist
+      - name: Wait for uploaded website to be available
+        if: steps.due.outputs.run == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          node --input-type=module <<'NODE'
+          const { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_TOKEN, ARTIFACT_NAME } = process.env;
+          const url = `${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100`;
+          for (let attempt = 1; attempt <= 20; attempt++) {
+            let response;
+            try {
+              response = await fetch(url, {
+                headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+                signal: AbortSignal.timeout(10000)
+              });
+            } catch {
+              console.log(`Artifact lookup temporarily unavailable (attempt ${attempt}).`);
+            }
+            if (response?.status === 401 || response?.status === 403) throw new Error('Artifact lookup authorization failed.');
+            if (response?.ok) {
+              const result = await response.json();
+              const matches = result.artifacts.filter(item => item.name === ARTIFACT_NAME && !item.expired);
+              if (matches.length === 1) {
+                console.log('Uploaded website is available for deployment.');
+                process.exit(0);
+              }
+              if (matches.length > 1) throw new Error('Duplicate artifacts for this deployment attempt.');
+            }
+            if (attempt < 20) await new Promise(resolve => setTimeout(resolve, 5000));
+          }
+          throw new Error('Uploaded website was not available before the deployment deadline.');
+          NODE
       - name: Deploy website
         if: steps.due.outputs.run == 'true'
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Report unsuccessful API check
         if: steps.sync.outcome == 'failure'
         run: |
