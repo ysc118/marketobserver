@@ -1,15 +1,15 @@
 {
   "state": "complete",
   "mode": "hourly-api",
-  "dailyThrough": "2026-12-14",
+  "dailyThrough": "2026-12-15",
   "monthlyThrough": "2026-11",
-  "lastSuccess": "2026-12-17T08:25:50.063Z",
-  "lastAttempt": "2026-12-17T08:25:37.914Z",
+  "lastSuccess": "2026-12-17T15:23:48.774Z",
+  "lastAttempt": "2026-12-17T15:23:23.066Z",
   "importedAt": "2026-11-20T08:03:15.799Z",
   "message": null,
-  "changed": false,
+  "changed": true,
   "latestDates": {
-    "daily_new": "2026-12-14",
-    "dau": "2026-12-14"
+    "daily_new": "2026-12-15",
+    "dau": "2026-12-15"
   }
 }
