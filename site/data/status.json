@@ -3,11 +3,11 @@
   "mode": "hourly-api",
   "dailyThrough": "2026-12-15",
   "monthlyThrough": "2026-11",
-  "lastSuccess": "2026-12-18T15:45:37.590Z",
-  "lastAttempt": "2026-12-18T15:45:25.542Z",
+  "lastSuccess": "2026-12-18T20:07:15.174Z",
+  "lastAttempt": "2026-12-18T20:07:03.536Z",
   "importedAt": "2026-11-20T08:03:15.799Z",
   "message": null,
-  "changed": true,
+  "changed": false,
   "latestDates": {
     "daily_new": "2026-12-16",
     "dau": "2026-12-16"
