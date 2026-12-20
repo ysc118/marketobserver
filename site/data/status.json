@@ -1,12 +1,12 @@
 {
-  "state": "complete",
+  "state": "error",
   "mode": "hourly-api",
   "dailyThrough": "2026-12-17",
   "monthlyThrough": "2026-11",
   "lastSuccess": "2026-12-20T06:17:31.695Z",
-  "lastAttempt": "2026-12-20T06:17:15.476Z",
+  "lastAttempt": "2026-12-20T08:40:37.200Z",
   "importedAt": "2026-11-20T08:03:15.799Z",
-  "message": null,
+  "message": "本次月狐同步失败，已保留最近一次成功的数据。",
   "changed": false,
   "latestDates": {
     "daily_new": "2026-12-17",
