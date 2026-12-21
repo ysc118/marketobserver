@@ -1,15 +1,15 @@
 {
-  "state": "error",
+  "state": "complete",
   "mode": "hourly-api",
   "dailyThrough": "2026-12-18",
   "monthlyThrough": "2026-11",
-  "lastSuccess": "2026-12-21T08:42:09.964Z",
-  "lastAttempt": "2026-12-21T13:33:28.921Z",
+  "lastSuccess": "2026-12-21T18:49:10.799Z",
+  "lastAttempt": "2026-12-21T18:48:59.416Z",
   "importedAt": "2026-11-20T08:03:15.799Z",
-  "message": "本次月狐同步失败，已保留最近一次成功的数据。",
-  "changed": false,
+  "message": null,
+  "changed": true,
   "latestDates": {
-    "daily_new": "2026-12-18",
-    "dau": "2026-12-18"
+    "daily_new": "2026-12-19",
+    "dau": "2026-12-19"
   }
 }
